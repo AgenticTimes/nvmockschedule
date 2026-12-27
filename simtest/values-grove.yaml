@@ -1,0 +1,5 @@
+config:
+  scheduler:
+    profiles:
+      - name: default-scheduler
+      - name: volcano

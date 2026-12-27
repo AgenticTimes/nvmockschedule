@@ -1,0 +1,48 @@
+# gang「全有或全无」反向验证（flow.md 阶段 C 第 22 步）
+# big-worker 单 Pod 要 35CPU > 32CPU 节点容量 → 无法满足
+# 但 router(500m) 本可调度——gang 应把它一起扣住，一个都不绑
+apiVersion: grove.io/v1beta1
+kind: PodCliqueSet
+metadata:
+  name: nv72-blocked
+  labels:
+    app: nv72-blocked
+spec:
+  replicas: 1
+  template:
+    cliques:
+      - name: router
+        spec:
+          roleName: router
+          replicas: 1
+          podSpec:
+            schedulerName: volcano
+            tolerations:
+              - key: nv72.io/fake
+                operator: Equal
+                value: "true"
+                effect: NoSchedule
+            containers:
+              - name: router
+                image: nginx:alpine
+                resources:
+                  requests:
+                    cpu: "500m"
+      - name: big-worker
+        spec:
+          roleName: big-worker
+          replicas: 2
+          minAvailable: 2
+          podSpec:
+            schedulerName: volcano
+            tolerations:
+              - key: nv72.io/fake
+                operator: Equal
+                value: "true"
+                effect: NoSchedule
+            containers:
+              - name: engine
+                image: nginx:alpine
+                resources:
+                  requests:
+                    cpu: "35"

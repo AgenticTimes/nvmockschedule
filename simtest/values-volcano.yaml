@@ -1,0 +1,23 @@
+# volcano 定制：DRA feature gate + network-topology-aware 插件（flow.md 阶段 C 第 19/24 步）
+custom:
+  scheduler_feature_gates: "DynamicResourceAllocation=true"
+  scheduler_config_override: |
+    actions: "enqueue, allocate, backfill"
+    tiers:
+    - plugins:
+      - name: priority
+      - name: gang
+      - name: conformance
+    - plugins:
+      - name: drf
+      - name: predicates
+      - name: proportion
+      - name: nodeorder
+      - name: binpack
+      - name: network-topology-aware
+        arguments:
+          weight: 10
+          hypernode.binpack.cpu: 5
+          hypernode.binpack.memory: 1
+          hypernode.binpack.normal-pod.enable: true
+          hypernode.binpack.normal-pod.fading: 0.8

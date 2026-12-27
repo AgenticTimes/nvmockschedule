@@ -1,0 +1,71 @@
+# flow.md 阶段 B 第 12-15 步：DGD 翻译产物（PodCliqueSet）的等价物
+# schedulerName=volcano -> 阶段 C 第 19 步（PodGroup gang 调度）
+apiVersion: grove.io/v1beta1
+kind: PodCliqueSet
+metadata:
+  name: nv72-sim
+  labels:
+    app: nv72-sim
+spec:
+  replicas: 1
+  template:
+    cliques:
+      - name: prefill-leader
+        spec:
+          roleName: prefill-leader
+          replicas: 1
+          podSpec:
+            schedulerName: volcano
+            tolerations:
+              - key: nv72.io/fake
+                operator: Equal
+                value: "true"
+                effect: NoSchedule
+            containers:
+              - name: engine
+                image: nginx:alpine
+                resources:
+                  requests:
+                    cpu: "2"
+      - name: prefill-worker
+        spec:
+          roleName: prefill-worker
+          replicas: 2
+          minAvailable: 2
+          startsAfter:
+            - prefill-leader
+          podSpec:
+            schedulerName: volcano
+            tolerations:
+              - key: nv72.io/fake
+                operator: Equal
+                value: "true"
+                effect: NoSchedule
+            containers:
+              - name: engine
+                image: nginx:alpine
+                resources:
+                  requests:
+                    cpu: "2"
+      - name: router
+        spec:
+          roleName: router
+          replicas: 1
+          podSpec:
+            schedulerName: volcano
+            tolerations:
+              - key: nv72.io/fake
+                operator: Equal
+                value: "true"
+                effect: NoSchedule
+            containers:
+              - name: router
+                image: nginx:alpine
+                resources:
+                  requests:
+                    cpu: "500m"
+    podCliqueScalingGroups:
+      - name: prefill
+        cliqueNames:
+          - prefill-leader
+          - prefill-worker

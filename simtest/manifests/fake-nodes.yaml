@@ -1,0 +1,114 @@
+# 模拟 4 个 GB200 节点（KWOK 假节点，无真实 kubelet/容器）
+# nvidia.com/gpu.present=true         -> 对应 flow.md 阶段 A 第 4 步（dra-driver 场景标记）
+# fabric.topograph.run/rack=...       -> 对应阶段 A 第 9 步（topograph k8s engine 输出）
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-a1
+  annotations:
+    kwok.x-k8s.io/node: fake
+  labels:
+    kubernetes.io/hostname: nv-a1
+    nvidia.com/gpu.present: "true"
+    fabric.topograph.run/rack: rack-0
+    topology.kubernetes.io/zone: dc1
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-a2
+  annotations:
+    kwok.x-k8s.io/node: fake
+  labels:
+    kubernetes.io/hostname: nv-a2
+    nvidia.com/gpu.present: "true"
+    fabric.topograph.run/rack: rack-0
+    topology.kubernetes.io/zone: dc1
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-b1
+  annotations:
+    kwok.x-k8s.io/node: fake
+  labels:
+    kubernetes.io/hostname: nv-b1
+    nvidia.com/gpu.present: "true"
+    fabric.topograph.run/rack: rack-1
+    topology.kubernetes.io/zone: dc1
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-b2
+  annotations:
+    kwok.x-k8s.io/node: fake
+  labels:
+    kubernetes.io/hostname: nv-b2
+    nvidia.com/gpu.present: "true"
+    fabric.topograph.run/rack: rack-1
+    topology.kubernetes.io/zone: dc1
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-a1
+status:
+  capacity:
+    cpu: "32"
+    memory: 256Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+  allocatable:
+    cpu: "31"
+    memory: 250Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-a2
+status:
+  capacity:
+    cpu: "32"
+    memory: 256Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+  allocatable:
+    cpu: "31"
+    memory: 250Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-b1
+status:
+  capacity:
+    cpu: "32"
+    memory: 256Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+  allocatable:
+    cpu: "31"
+    memory: 250Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: nv-b2
+status:
+  capacity:
+    cpu: "32"
+    memory: 256Gi
+    pods: "110"
+    nvidia.com/gpu: "4"
+  allocatable:
+    cpu: "31"
+    memory: 250Gi
+    pods: "110"
+    nvidia.com/gpu: "4"

@@ -1,0 +1,46 @@
+# 模拟 volcano hypernode-controller-manager 维护的拓扑树（flow.md 阶段 A 第 9 步）
+# rack-0/rack-1 依据 fake-nodes.yaml 里的 fabric.topograph.run/rack label 自动圈成员
+apiVersion: topology.volcano.sh/v1alpha1
+kind: HyperNode
+metadata:
+  name: rack-0
+spec:
+  tier: 1
+  tierName: rack
+  members:
+    - type: Node
+      selector:
+        labelMatch:
+          matchLabels:
+            fabric.topograph.run/rack: rack-0
+---
+apiVersion: topology.volcano.sh/v1alpha1
+kind: HyperNode
+metadata:
+  name: rack-1
+spec:
+  tier: 1
+  tierName: rack
+  members:
+    - type: Node
+      selector:
+        labelMatch:
+          matchLabels:
+            fabric.topograph.run/rack: rack-1
+---
+apiVersion: topology.volcano.sh/v1alpha1
+kind: HyperNode
+metadata:
+  name: nv72-cluster
+spec:
+  tier: 2
+  tierName: cluster
+  members:
+    - type: HyperNode
+      selector:
+        exactMatch:
+          name: rack-0
+    - type: HyperNode
+      selector:
+        exactMatch:
+          name: rack-1

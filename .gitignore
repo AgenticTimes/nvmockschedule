@@ -1,0 +1,12 @@
+# 上游仓库（本地克隆，见 README 前置步骤）
+grove/
+volcano/
+dynamo/
+topograph/
+k8s-dra-driver-gpu/
+gpu-operator/
+
+# 系统杂物
+.DS_Store
+/tmp/
+.rsi/
