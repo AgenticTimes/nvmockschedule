@@ -6,7 +6,8 @@
 - 主线模式：B（GPUCluster/DRA）。模式 A 仅作回退。
 - 调度后端：Volcano。拓扑源：topograph k8s engine。
 - **树形编号**：A1–A10 / B1–B8 / C1–C7 / D1–D6 / E1–E4 / F1–F2。共 37 个动作节点。
-- **STE 写法**：每句一个动作。证据单独成行。机制集中到 §10 专题。
+- **STE 写法**：每句一个动作。证据单独成行。专题集中到 §9。
+- **节点属性**：必要性（缺了会断哪）/ 机制（怎么做）/ 动作（做什么）/ 证据（源码坐标）。
 - 交叉引用用节点号（如「见 A9」「回到 B2」）。
 
 ### 0.1 版本锚定（2026-12-25）
@@ -105,6 +106,9 @@ nv72 业务链（37 节点）
 
 ### A1 helm 安装引导
 
+- 必要性：集群先有 CRD 才能接收 CR。先有 operator 才能对账。本节点是后续一切对象的存在前提。
+- 机制：helm 读 values → 渲染 crds/ 与 templates/ → 先装 CRD 再建 CR → 部署 operator 本体。
+
 - 动作：管理员执行一条 helm 命令。
 
 ```bash
@@ -124,18 +128,24 @@ helm upgrade --install gpu-operator nvidia/gpu-operator \
 
 #### A1.1 路径 B1：operator 管驱动（主路径）
 
+- 必要性：驱动要写宿主内核。需特权安装容器。人工登节点装驱动不可扩展。operator 统一管版本/升级/驱逐。
+- 机制：CR 触发 Driver state → Driver DaemonSet → 特权容器 chroot 宿主机安装。详见 §9.6。
 - 动作：管理员设置 `driver.nvidiaDriverCRD.enabled=true`。
 - 动作：chart 创建 `NVIDIADriver/default` CR。
 - 门禁：`validations.yaml:5`。GPUCluster + `driver.enabled=true` 且未开该 CRD → 安装直接失败。
 
 #### A1.2 路径 B2：宿主机预装
 
+- 必要性：部分安全基线禁止特权安装器。Golden 镜像流程已含驱动。需免安装器路径。
+- 机制：OS 镜像构建期嵌入驱动。GPUCluster 的 hostPaths 告知容器驱动库位置。validator 只校验不安装。
 - 动作：管理员设置 `driver.enabled=false`。
 - 前提：宿主机镜像预装驱动。
 - 对接：`hostPaths.driverInstallDir=/run/nvidia/driver`。
 
 ### A2 controller 按 CR 分派 state manager
 
+- 必要性：CR 只是声明。声明不会自动变成 DaemonSet/DeviceClass。不同 CR 生命周期不同，需独立对账状态机。
+- 机制：watch CR 变更 → manager 按 kind 分派 state → state 渲染镜像内嵌模板 → 直接 apply。全程无 helm。
 - 动作：gpu-operator controller 启动。watch 两个 CR。
 - 机制：controller 按 CR kind 分派 state manager。见 `manager.go:113-119`。运行期不调 helm。
 - 动作：`NVIDIADriver/default` 触发 Driver state。
@@ -148,6 +158,8 @@ helm upgrade --install gpu-operator nvidia/gpu-operator \
 
 ### A3 发布 ResourceSlice
 
+- 必要性：DRA 协议里调度器只消费 ResourceSlice/ResourceClaim。没有它 C6 无法校验 GPU 供给。
+- 机制：controller 探测节点设备 → 构造 ResourceSlice（driver + 设备属性 + 节点绑定）→ 发布到 apiserver。
 - 动作：compute-domain-controller 扫描节点设备。
 - 动作：controller 发布 ResourceSlice 到 kube-apiserver。
 - 事实：ResourceSlice 是模式 B 的资源上报通道。取代模式 A 的 device-plugin gRPC。
@@ -155,17 +167,23 @@ helm upgrade --install gpu-operator nvidia/gpu-operator \
 
 ### A4 宿主机预置 toolkit/CDI
 
+- 必要性：CDI spec 只是清单。真正挂设备的是 runtime。runtime 不开 CDI 则 D5 挂载失败。
+- 机制：OS 镜像内置 nvidia-container-toolkit。containerd 配置 `enable_cdi=true`。CDI 目录约定 `/etc/cdi` 与 `/var/run/cdi`。
 - 前提：宿主机镜像预置 container-toolkit。
 - 前提：containerd 启用 `enable_cdi=true`。
 - 效果：运行时具备设备注入能力。阶段 D 的 CDI 注入依赖此预置。
 
 ### A5 渲染 DCGM
 
+- 必要性：planner 的扩缩决策（F1）依赖真实 GPU 指标。观测依赖利用率/功耗/健康数据。无指标则闭环断裂。
+- 机制：GPUCluster 字段 → state-dcgm / state-dcgm-exporter → 渲染 DaemonSet → exporter 抓 hostengine → 暴露 Prometheus 指标。
 - 动作：GPUCluster 渲染 DCGM hostengine 与 dcgm-exporter。
 - 效果：节点输出 GPU 指标。供观测与 planner 决策。
 
 ### A6 模式 A 参考（ClusterPolicy）
 
+- 必要性：K8s <1.32 的旧集群无 DRA 能力。需要兼容路径保证产品可用面。
+- 机制：ClusterPolicy → 渲染 driver/toolkit/device-plugin/gfd/validator operands → device-plugin gRPC 上报资源 → kube-scheduler 走 extended resource 调度。与模式 B 互斥由 values 校验保证。
 - 事实：模式 A 走 device-plugin 栈。与 GPUCluster 互斥。
 - 动作：operator 拉 driver/toolkit/device-plugin/validator/gfd operands。
 - 上报：资源经 device-plugin gRPC 上报 kubelet。
@@ -173,6 +191,8 @@ helm upgrade --install gpu-operator nvidia/gpu-operator \
 
 ### A7 broker 采集 clique ID
 
+- 必要性：拓扑放置（C5）需要「谁与谁物理同域」的事实。clique ID 只存在于节点本地（nvidia-smi）。必须有人搬进 apiserver。
+- 机制：broker 在节点本地执行 nvidia-smi 查询 → 汇成 annotation 写回本节点 Node 对象 → 全集群可读。
 - 动作：node-data-broker（DaemonSet）执行 `nvidia-smi --query-gpu=fabric.clusterUuid,fabric.cliqueId`。
 - 动作：broker 写节点 annotation。如 `accelerator.topograph.run/domain: nvl2`。
 - 证据：`pkg/accelerator/nvidia_smi.go:26`；`cmd/node-data-broker/main.go:221`。
@@ -180,18 +200,24 @@ helm upgrade --install gpu-operator nvidia/gpu-operator \
 
 ### A8 observer 触发拓扑生成
 
+- 必要性：节点集动态变化（扩容/故障替换）。拓扑是动态事实。需变更触发，避免轮询风暴。
+- 机制：watch Node/Pod 事件 → requestAggregationDelay 窗口合并 → 一次 generate 调用 → provider 管线合成。
 - 动作：node-observer 聚合节点与 Pod 变更。
 - 动作：node-observer 触发 `POST /v1/generate`。
 - 动作：API server 调用 provider 合成规范化拓扑。provider 含 dra provider（读 ResourceSlice）。
 
 ### A9 engine 写拓扑 label
 
+- 必要性：各调度消费者读取格式不同（volcano 吃 HyperNode CR，grove 吃 ClusterTopologyBinding）。需把规范化拓扑翻译成各自格式。
+- 机制：k8s engine 把拓扑映射为节点 label。hypernode-controller-manager 同步维护 HyperNode 树。grove 通过 Binding 建立业务域到 key 的映射。
 - 动作：k8s engine 写 `fabric.topograph.run` 节点 label。
 - 动作：volcano hypernode-controller-manager 据此维护 HyperNode 树。
 - 动作：grove clustertopology controller 通过 ClusterTopologyBinding 映射拓扑域到 label key。
 
 ### A10 安装 DGD CRD
 
+- 必要性：dynamo 的服务定义（组件/副本/互联组）需要声明式承载对象。无 CRD 则用户无法提交推理服务。
+- 机制：crd-apply 子命令 apply CRD → 用户随后提交 DGD 实例 → B 阶段接管翻译。
 - 动作：dynamo-operator 的 crd-apply 子命令安装 DGD CRD。
 
 ---
